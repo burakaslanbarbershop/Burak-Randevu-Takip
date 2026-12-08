@@ -12,9 +12,10 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased;padding-bottom:84px}
 header{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:calc(14px + env(safe-area-inset-top,0px)) 16px 12px;background:var(--card);border-bottom:1px solid var(--line)}
 h1{margin:0;font-size:17px;font-weight:700}
-main{max-width:720px;margin:0 auto;padding:16px 14px}
+main{max-width:720px;margin:0 auto;padding:14px 8px}
 nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px);z-index:5}
-nav button{flex:1;border:0;background:none;color:var(--mut);padding:12px 2px;font:inherit;font-size:12px;font-weight:500;cursor:pointer}
+nav button{flex:1;border:0;background:none;color:var(--mut);padding:8px 2px 7px;font:inherit;font-size:11px;font-weight:500;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px}
+nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 nav button.on{color:var(--red);font-weight:700;box-shadow:inset 0 3px 0 var(--red)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-bottom:12px}
 .ctr{text-align:center}
@@ -47,8 +48,8 @@ td:last-child,th:last-child{text-align:right}
 .chip{padding:6px 12px;border-radius:99px;font-weight:600;font-size:13px;border:1px solid var(--line);color:var(--mut)}.chip.sm{padding:3px 8px;font-size:11.5px}
 .chip.g{color:#8be0ac;background:rgba(46,160,90,.18);border-color:rgba(46,160,90,.6)}
 .chip.y{color:#f0c35a;background:rgba(184,134,11,.30);border-color:rgba(184,134,11,.7)}
-.sr{display:grid;grid-template-columns:52px 1fr;gap:8px;align-items:start;margin-bottom:8px}
-.tm{font-weight:600;font-size:13px;font-variant-numeric:tabular-nums;padding-top:11px;text-align:right}
+.sr{display:grid;grid-template-columns:42px 1fr;gap:8px;align-items:start;margin-bottom:8px}
+.tm{font-weight:600;font-size:13px;font-variant-numeric:tabular-nums;padding-top:11px;padding-left:2px}
 .bx{border-radius:10px;padding:10px 12px;border:1px solid}
 .bx.bos{display:flex;justify-content:space-between;align-items:center;cursor:pointer;background:rgba(46,160,90,.18);border-color:rgba(46,160,90,.6);color:#8be0ac}
 .bx.dolu{background:rgba(184,134,11,.30);border-color:rgba(184,134,11,.7)}
@@ -62,6 +63,10 @@ td:last-child,th:last-child{text-align:right}
 #login .card{width:100%;max-width:360px}
 .hdr{display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer}
 .det{margin-top:8px;padding-top:8px;border-top:1px solid rgba(184,134,11,.5)}.det .mut{margin:2px 0}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.sv{border:1px solid var(--line);background:var(--inp);color:var(--ink);border-radius:8px;padding:8px 10px;font:inherit;font-size:13px;cursor:pointer}
+.sv.on{border-color:var(--red);background:rgba(239,90,85,.16)}
+details.card>summary{cursor:pointer;font-weight:600;font-size:15px}details.card[open]>summary{margin-bottom:8px}
 .hide{display:none!important}
 </style>
 </head>
@@ -112,71 +117,61 @@ td:last-child,th:last-child{text-align:right}
 </section>
 
 <section id="p-ayar" class="hide">
-  <div class="card">
+  <details class="card" open>
+    <summary>Dükkan ve mesajlar</summary>
     <label>Dükkan adı</label><input id="s-ad">
-    <label>Randevu bilgilendirme mesajı (randevu kaydedilince hazırlanır)</label><textarea id="s-bilgi"></textarea>
+    <label>Onay (bilgilendirme) mesajı</label><textarea id="s-bilgi"></textarea>
     <button class="btn ghost sm" id="s-dene" style="margin-top:6px">WhatsApp'a bilgi mesajı gönder (deneme)</button>
-    <label>Hatırlatma mesajı (randevu detayındaki Hatırlat düğmesi)</label><textarea id="s-msg"></textarea>
+    <label>Hatırlatma mesajı</label><textarea id="s-msg"></textarea>
     <div class="mut">Kullanılabilir: {isim} {tarih} {saat} {hizmet} {ucret} {dukkan}</div>
     <label>Hizmetler (her satır: ad=fiyat)</label><textarea id="s-hiz"></textarea>
-    <h2 style="margin-top:16px">Çalışma günleri ve saatleri</h2>
-    <div id="s-cal"></div>
+  </details>
+  <details class="card"><summary>Çalışma günleri ve saatleri</summary><div id="s-cal"></div></details>
+  <details class="card">
+    <summary>Çalışanlar ve PIN</summary>
+    <div class="mut">Çalışan sadece randevu ekler, geldi/gelmedi işaretler ve kendi cirosunu görür.</div>
     <label>Sahip PIN (çalışan eklerseniz zorunlu, 4-6 rakam)</label>
     <input id="s-pin" type="password" inputmode="numeric" autocomplete="off">
-    <button class="btn red full" id="s-kaydet">Ayarları kaydet</button>
-  </div>
-  <div class="card">
-    <h2>Çalışanlar</h2>
-    <div class="mut">Çalışan sadece randevu ekler, geldi/gelmedi işaretler ve kendi cirosunu görür.</div>
     <div id="s-calisan"></div>
     <button class="btn full" id="c-ekle">+ Çalışan ekle</button>
-  </div>
-  <div class="card">
-    <h2>Google Sheets</h2>
+  </details>
+  <details class="card">
+    <summary>Google Sheets ve yedek</summary>
     <p class="mut">Dışa aktarılan CSV'yi Sheets'te Dosya → İçe aktar ile açın. Sheets'ten eklemek için Dosya → İndir → CSV yapıp buradan yükleyin.</p>
     <div class="acts">
       <button class="btn sm" id="x-ro">Randevular → CSV</button><button class="btn ghost sm" id="x-ri">Randevu içe aktar</button>
       <button class="btn sm" id="x-mo">Müşteriler → CSV</button><button class="btn ghost sm" id="x-mi">Müşteri içe aktar</button>
     </div>
     <input type="file" id="csvIn" accept=".csv,text/csv" class="hide">
-  </div>
-  <div class="card">
-    <h2>Yedek</h2>
-    <p class="mut">Veriler bu cihazın tarayıcısında saklanır. Düzenli yedek alın.</p>
-    <button class="btn full" id="yedek">Yedeği indir</button>
-    <button class="btn ghost full" id="yukleBtn">Yedeği yükle</button>
+    <p class="mut" style="margin-top:14px">Veriler bu cihazın tarayıcısında saklanır. Düzenli yedek alın.</p>
+    <div class="acts"><button class="btn sm" id="yedek">Yedeği indir</button><button class="btn ghost sm" id="yukleBtn">Yedeği yükle</button></div>
     <input type="file" id="yukle" accept=".json" class="hide">
-  </div>
+  </details>
+  <button class="btn red full" id="s-kaydet">Ayarları kaydet</button>
 </section>
 </main>
 
 <div id="modal" class="modal hide" role="dialog" aria-modal="true">
   <div class="sheet">
-    <div class="top"><h2>Yeni randevu</h2><button class="btn ghost sm" id="kapat">Kapat</button></div>
+    <div class="top"><div><h2 style="margin:0">Yeni randevu</h2><div class="mut" id="a-ozet"></div></div><button class="btn ghost sm" id="kapat">Kapat</button></div>
     <label>Müşteri adı</label>
     <input id="a-ad" list="musteriListe" placeholder="Ad Soyad" autocomplete="off">
     <datalist id="musteriListe"></datalist>
     <label>Telefon</label>
     <input id="a-tel" type="tel" inputmode="tel" placeholder="05xx xxx xx xx">
-    <div class="row">
-      <div><label>Tarih</label><input id="a-tarih" type="date"></div>
-      <div><label>Saat</label><select id="a-saat"></select></div>
+    <div id="a-wab" class="hide">
+      <button class="btn wa full" id="a-wa" style="margin-top:8px">WhatsApp onay mesajı gönder</button>
+      <div class="mut" style="margin-top:4px">Randevuyu kaydeder ve WhatsApp'ı hazır mesajla açar.</div>
     </div>
-    <div class="row">
-      <div><label>Hizmet</label><select id="a-hizmet"></select></div>
-      <div><label>Ücret (₺)</label><input id="a-ucret" type="number" inputmode="decimal"></div>
-    </div>
-    <button class="btn red full" id="kaydet">Randevuyu kaydet</button>
-  </div>
-</div>
-
-<div id="bilgi" class="modal hide" role="dialog" aria-modal="true">
-  <div class="sheet">
-    <h2>Müşteriye bilgilendirme mesajı</h2>
-    <div class="mut">Mesajı isterseniz düzenleyin. Gönder'e basınca WhatsApp açılır, son olarak orada kendiniz göndersiniz.</div>
-    <textarea id="b-metin" style="min-height:120px;margin-top:8px"></textarea>
-    <button class="btn wa full" id="b-ac">WhatsApp'tan bilgi mesajı gönder</button>
-    <button class="btn ghost full" id="b-kapat">Şimdi değil</button>
+    <label>Hizmet</label>
+    <div id="a-chips" class="chips"></div>
+    <select id="a-hizmet" class="hide"></select>
+    <label>Ücret (₺)</label>
+    <input id="a-ucret" type="number" inputmode="decimal">
+    <details style="margin-top:10px"><summary class="mut" style="cursor:pointer">Tarih / saati değiştir</summary>
+      <div class="row"><div><label>Tarih</label><input id="a-tarih" type="date"></div><div><label>Saat</label><select id="a-saat"></select></div></div>
+    </details>
+    <button class="btn red full" id="kaydet">Kaydet</button>
   </div>
 </div>
 
@@ -231,7 +226,13 @@ function slotsFor(d){
 let tab="gun";
 function buildNav(){
   const t=[["gun","Gün"],["hafta","Hafta"]];if(owner())t.push(["must","Müşteriler"]);t.push(["ciro","Ciro"]);if(owner())t.push(["ayar","Ayarlar"]);
-  $("nav").innerHTML=t.map(x=>`<button data-p="${x[0]}">${x[1]}</button>`).join("");
+  const IC={
+   gun:'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><circle cx="12" cy="16" r="1.4" fill="currentColor"/>',
+   hafta:'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01M16 18h.01"/>',
+   must:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+   ciro:'<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/>',
+   ayar:'<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>'};
+  $("nav").innerHTML=t.map(x=>`<button data-p="${x[0]}"><svg viewBox="0 0 24 24" aria-hidden="true">${IC[x[0]]}</svg><span>${x[1]}</span></button>`).join("");
   $("nav").querySelectorAll("button").forEach(b=>b.onclick=()=>showTab(b.dataset.p));
 }
 function showTab(t){
@@ -257,7 +258,7 @@ function rowHtml(a){
   return head+`<div class="det">
   <div class="mut">Telefon: ${esc(m.tel||"yok")}</div>
   <div class="mut">Hizmet: ${esc(a.hizmet)} · ${tl(a.ucret)}</div>
-  <div class="mut">Randevuyu açan: ${esc(emp(w))}</div>
+  ${db.calisan.length?`<div class="mut">Randevuyu açan: ${esc(emp(w))}</div>`:""}
   ${m.not?`<div class="mut">Not: ${esc(m.not)}</div>`:""}
   <div class="acts">
     ${a.durum!=="tamam"?`<button class="btn sm" onclick="durum('${a.id}','tamam')">Geldi</button>`:""}
@@ -265,7 +266,7 @@ function rowHtml(a){
     ${a.durum!=="bekliyor"?`<button class="btn ghost sm" onclick="durum('${a.id}','bekliyor')">Sıfırla</button>`:""}
   </div>
   <div class="acts">
-    ${m.tel?`<button class="btn wa sm" onclick="bilgiAc('${a.id}')">Bilgi mesajı gönder</button><a class="btn ghost sm" href="${waLink(a,fill(db.ayar.msg,a))}" target="_blank" rel="noopener">Hatırlat</a><a class="btn ghost sm" href="tel:${esc(m.tel)}">Ara</a>`:""}
+    ${m.tel?`<a class="btn wa sm" href="${waLink(a,fill(db.ayar.bilgi,a))}" target="_blank" rel="noopener">Onay mesajı gönder</a><a class="btn ghost sm" href="${waLink(a,fill(db.ayar.msg,a))}" target="_blank" rel="noopener">Hatırlat</a><a class="btn ghost sm" href="tel:${esc(m.tel)}">Ara</a>`:""}
     <button class="btn ghost sm" onclick="slotEkle('${a.tarih}','${a.saat}')">Aynı saate ekle</button>
     ${owner()?`<button class="btn ghost sm" onclick="sil('${a.id}')">Sil</button>`:""}
   </div></div>`;
@@ -308,32 +309,43 @@ $("h-geri").onclick=()=>{sel=addDays(sel,-7);renderHafta()};
 $("h-ileri").onclick=()=>{sel=addDays(sel,7);renderHafta()};
 
 /* randevu formu */
-function fillServices(){$("a-hizmet").innerHTML=db.ayar.hizmet.map((h,i)=>`<option value="${i}">${esc(h.ad)}</option>`).join("");setPrice()}
-function setPrice(){const h=db.ayar.hizmet[$("a-hizmet").value];$("a-ucret").value=h?h.f:""}
-function fillSaat(){$("a-saat").innerHTML=slotsFor($("a-tarih").value).map(s=>`<option>${s}</option>`).join("")}
-$("a-hizmet").onchange=setPrice;$("a-tarih").onchange=fillSaat;
-$("a-ad").oninput=()=>{if(!owner())return;const m=db.musteri.find(x=>x.ad.toLowerCase()===$("a-ad").value.trim().toLowerCase());if(m&&!$("a-tel").value)$("a-tel").value=m.tel};
-function slotEkle(d,s){$("a-tarih").value=d;fillSaat();$("a-saat").value=s;$("modal").classList.remove("hide");$("a-ad").focus()}
-const kapatModal=()=>$("modal").classList.add("hide"),kapatBilgi=()=>$("bilgi").classList.add("hide");
-$("kapat").onclick=kapatModal;$("b-kapat").onclick=kapatBilgi;
-["modal","bilgi"].forEach(i=>$(i).onclick=e=>{if(e.target.id===i)$(i).classList.add("hide")});
-document.addEventListener("keydown",e=>{if(e.key==="Escape"){kapatModal();kapatBilgi()}});
-$("kaydet").onclick=()=>{
+function fillServices(){
+  $("a-hizmet").innerHTML=db.ayar.hizmet.map((h,i)=>`<option value="${i}">${esc(h.ad)}</option>`).join("");
+  $("a-chips").innerHTML=db.ayar.hizmet.map((h,i)=>`<button type="button" class="sv" data-i="${i}">${esc(h.ad)} <span class="mut">${tl(h.f)}</span></button>`).join("");
+  $("a-chips").querySelectorAll(".sv").forEach(b=>b.onclick=()=>{$("a-hizmet").value=b.dataset.i;setPrice()});
+  $("a-hizmet").value="0";setPrice();
+}
+function setPrice(){
+  const h=db.ayar.hizmet[$("a-hizmet").value];$("a-ucret").value=h?h.f:"";
+  $("a-chips").querySelectorAll(".sv").forEach(b=>b.classList.toggle("on",b.dataset.i===$("a-hizmet").value));
+}
+function ozet(){const d=$("a-tarih").value;$("a-ozet").textContent=d?longDate(d)+" · "+($("a-saat").value||"saat yok"):""}
+function fillSaat(){$("a-saat").innerHTML=slotsFor($("a-tarih").value).map(s=>`<option>${s}</option>`).join("");ozet()}
+function telKontrol(){$("a-wab").classList.toggle("hide",$("a-tel").value.replace(/\D/g,"").length<10)}
+$("a-tarih").onchange=fillSaat;$("a-saat").onchange=ozet;$("a-tel").oninput=telKontrol;
+$("a-ad").oninput=()=>{if(!owner())return;const m=db.musteri.find(x=>x.ad.toLowerCase()===$("a-ad").value.trim().toLowerCase());if(m&&!$("a-tel").value){$("a-tel").value=m.tel;telKontrol()}};
+function slotEkle(d,s){
+  $("a-ad").value="";$("a-tel").value="";fillServices();
+  $("a-tarih").value=d;fillSaat();$("a-saat").value=s;ozet();telKontrol();
+  $("modal").classList.remove("hide");$("a-ad").focus();
+}
+const kapatModal=()=>$("modal").classList.add("hide");
+$("kapat").onclick=kapatModal;
+$("modal").onclick=e=>{if(e.target.id==="modal")kapatModal()};
+document.addEventListener("keydown",e=>{if(e.key==="Escape")kapatModal()});
+function kaydetRandevu(){
   const ad=$("a-ad").value.trim(),tel=$("a-tel").value.trim(),d=$("a-tarih").value,s=$("a-saat").value;
-  if(!ad){alert("Müşteri adını yazın.");return}
-  if(!d){alert("Tarih seçin.");return}
-  if(!s){alert("Bu gün dükkan kapalı, saat seçilemiyor.");return}
+  if(!ad){alert("Müşteri adını yazın.");return null}
+  if(!d){alert("Tarih seçin.");return null}
+  if(!s){alert("Bu gün dükkan kapalı, saat seçilemiyor.");return null}
   let m=db.musteri.find(x=>(tel&&x.tel===tel)||x.ad.toLowerCase()===ad.toLowerCase());
   if(!m){m={id:uid(),ad,tel,not:""};db.musteri.push(m)}else if(tel&&!m.tel)m.tel=tel;
   const h=db.ayar.hizmet[$("a-hizmet").value];
   const a={id:uid(),mid:m.id,tarih:d,saat:s,hizmet:h?h.ad:"Hizmet",ucret:Number($("a-ucret").value)||0,durum:"bekliyor",cid:me.id};
-  db.randevu.push(a);save();sel=d;
-  $("a-ad").value="";$("a-tel").value="";fillServices();kapatModal();render();
-  if(m.tel)bilgiGoster(a);
-};
-function bilgiGoster(a){pend=a;$("b-metin").value=fill(db.ayar.bilgi,a);$("bilgi").classList.remove("hide")}
-const bilgiAc=id=>{const a=db.randevu.find(x=>x.id===id);if(a)bilgiGoster(a)};
-$("b-ac").onclick=()=>{if(pend)window.open(waLink(pend,$("b-metin").value),"_blank","noopener");kapatBilgi()};
+  db.randevu.push(a);save();sel=d;kapatModal();render();return a;
+}
+$("kaydet").onclick=()=>{kaydetRandevu()};
+$("a-wa").onclick=()=>{const a=kaydetRandevu();if(a)window.open(waLink(a,fill(db.ayar.bilgi,a)),"_blank","noopener")};
 
 /* müşteriler */
 $("m-ara").oninput=renderMust;
