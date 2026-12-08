@@ -42,6 +42,7 @@ td:last-child,th:last-child{text-align:right}
 .item{border-top:1px solid var(--line);padding:11px 0}.item:first-of-type{border-top:0}
 .empty{color:var(--mut);padding:14px 0;text-align:center}
 .dnav{display:flex;gap:8px;align-items:center;justify-content:center}
+.dnav .dbtn{flex:1;text-align:center;padding:12px 10px;font-size:15px}.dnav strong{flex:1;text-align:center}.dnav>.btn{padding:10px 16px;font-size:16px}
 .dbtn{position:relative;display:inline-block;padding:9px 14px;border:1px solid var(--line);border-radius:8px;font-weight:700;background:var(--inp);margin:0;color:var(--ink);font-size:14px}
 .dbtn input{position:absolute;inset:0;opacity:0;width:100%;height:100%;padding:0;border:0;cursor:pointer}
 .sayac{display:flex;gap:8px;justify-content:center;margin-top:10px;flex-wrap:wrap}
@@ -122,7 +123,6 @@ details.card>summary{cursor:pointer;font-weight:600;font-size:15px}details.card[
     <label>Dükkan adı</label><input id="s-ad">
     <label>Onay (bilgilendirme) mesajı</label><textarea id="s-bilgi"></textarea>
     <button class="btn ghost sm" id="s-dene" style="margin-top:6px">WhatsApp'a bilgi mesajı gönder (deneme)</button>
-    <label>Hatırlatma mesajı</label><textarea id="s-msg"></textarea>
     <div class="mut">Kullanılabilir: {isim} {tarih} {saat} {hizmet} {ucret} {dukkan}</div>
     <label>Hizmetler (her satır: ad=fiyat)</label><textarea id="s-hiz"></textarea>
   </details>
@@ -266,7 +266,7 @@ function rowHtml(a){
     ${a.durum!=="bekliyor"?`<button class="btn ghost sm" onclick="durum('${a.id}','bekliyor')">Sıfırla</button>`:""}
   </div>
   <div class="acts">
-    ${m.tel?`<a class="btn wa sm" href="${waLink(a,fill(db.ayar.bilgi,a))}" target="_blank" rel="noopener">Onay mesajı gönder</a><a class="btn ghost sm" href="${waLink(a,fill(db.ayar.msg,a))}" target="_blank" rel="noopener">Hatırlat</a><a class="btn ghost sm" href="tel:${esc(m.tel)}">Ara</a>`:""}
+    ${m.tel?`<a class="btn wa sm" href="${waLink(a,fill(db.ayar.bilgi,a))}" target="_blank" rel="noopener">Onay mesajı gönder</a><a class="btn ghost sm" href="tel:${esc(m.tel)}">Ara</a>`:""}
     <button class="btn ghost sm" onclick="slotEkle('${a.tarih}','${a.saat}')">Aynı saate ekle</button>
     ${owner()?`<button class="btn ghost sm" onclick="sil('${a.id}')">Sil</button>`:""}
   </div></div>`;
@@ -394,7 +394,7 @@ function renderCiro(){
 
 /* ayarlar */
 function fillSettings(){
-  const A=db.ayar;$("s-ad").value=A.ad;$("s-msg").value=A.msg;$("s-bilgi").value=A.bilgi;$("s-pin").value=A.pin||"";
+  const A=db.ayar;$("s-ad").value=A.ad;$("s-bilgi").value=A.bilgi;$("s-pin").value=A.pin||"";
   $("s-hiz").value=A.hizmet.map(h=>h.ad+"="+h.f).join("\n");
   $("s-cal").innerHTML=GUNLER.map(i=>{const c=A.calisma[i];return `<div class="cal"><label class="chk"><input type="checkbox" id="k-a${i}" ${c.a?"checked":""}> ${GADI[i]}</label><input type="time" step="1800" id="k-b${i}" value="${c.b}"><input type="time" step="1800" id="k-e${i}" value="${c.e}"></div>`}).join("");
   renderCal();
@@ -415,7 +415,7 @@ $("s-kaydet").onclick=()=>{
   const pin=$("s-pin").value.trim();
   if(db.calisan.length&&!pinOk(pin)){alert("Çalışan varken 4-6 rakamlı sahip PIN'i gerekli.");return}
   if(pin&&!pinOk(pin)){alert("PIN 4-6 rakam olmalı.");return}
-  const A=db.ayar;A.ad=$("s-ad").value.trim()||"Berber Dükkanı";A.msg=$("s-msg").value;A.bilgi=$("s-bilgi").value;A.pin=pin;
+  const A=db.ayar;A.ad=$("s-ad").value.trim()||"Berber Dükkanı";A.bilgi=$("s-bilgi").value;A.pin=pin;
   const hz=$("s-hiz").value.split("\n").map(l=>l.trim()).filter(Boolean).map(l=>{const[i,f]=l.split("=");return{ad:i.trim(),f:Number((f||"0").replace(/\D/g,""))||0}});
   if(hz.length)A.hizmet=hz;
   GUNLER.forEach(i=>{A.calisma[i]={a:$("k-a"+i).checked,b:$("k-b"+i).value||"09:00",e:$("k-e"+i).value||"21:30"}});
@@ -506,13 +506,13 @@ function loginGoster(){
 $("l-gir").onclick=()=>{
   const id=$("l-kisi").value,u=id==="sahip"?{id:"sahip",ad:"Sahip",pin:db.ayar.pin}:db.calisan.find(c=>c.id===id);
   if(!u||u.pin!==$("l-pin").value.trim()){alert("PIN hatalı.");return}
-  me={id:u.id,ad:u.ad};sessionStorage.setItem("berber.me",u.id);$("login").classList.add("hide");init();
+  me={id:u.id,ad:u.ad};localStorage.setItem("berber.me",u.id+":"+u.pin);$("login").classList.add("hide");init();
 };
-$("cikis").onclick=()=>{sessionStorage.removeItem("berber.me");me=null;loginGoster()};
+$("cikis").onclick=()=>{localStorage.removeItem("berber.me");me=null;loginGoster()};
 function start(){
   if(!girisGerekli()){me={id:"sahip",ad:"Sahip"};return init()}
-  const sid=sessionStorage.getItem("berber.me"),u=sid==="sahip"?{id:"sahip",ad:"Sahip"}:db.calisan.find(c=>c.id===sid);
-  if(u){me={id:u.id,ad:u.ad};return init()}
+  const[i,p]=(localStorage.getItem("berber.me")||"").split(":"),u=i==="sahip"?{id:"sahip",ad:"Sahip",pin:db.ayar.pin}:db.calisan.find(c=>c.id===i);
+  if(u&&u.pin===p){me={id:u.id,ad:u.ad};return init()}
   me=null;loginGoster();
 }
 function init(){
