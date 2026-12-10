@@ -136,6 +136,19 @@ details.card>summary{cursor:pointer;font-weight:600;font-size:15px}details.card[
     <button class="btn full" id="c-ekle">+ Çalışan ekle</button>
   </details>
   <details class="card">
+    <summary>Google Drive (Gmail ile otomatik yedek)</summary>
+    <div class="mut" id="g-durum"></div>
+    <label>Google OAuth Client ID</label>
+    <input id="g-cid" placeholder="123456-abc.apps.googleusercontent.com" autocomplete="off">
+    <div class="acts">
+      <button class="btn sm" id="g-baglan">Google ile bağlan</button>
+      <button class="btn ghost sm" id="g-yedek">Şimdi yedekle</button>
+      <button class="btn ghost sm" id="g-yukle">Drive'dan yükle</button>
+      <button class="btn ghost sm" id="g-kes">Bağlantıyı kes</button>
+    </div>
+    <p class="mut">Bağlıyken her değişiklik birkaç saniye içinde Drive'a kaydedilir. Veri, sizin Drive'ınızda uygulamaya özel gizli bir alanda durur.</p>
+  </details>
+  <details class="card">
     <summary>Google Sheets ve yedek</summary>
     <p class="mut">Dışa aktarılan CSV'yi Sheets'te Dosya → İçe aktar ile açın. Sheets'ten eklemek için Dosya → İndir → CSV yapıp buradan yükleyin.</p>
     <div class="acts">
@@ -175,6 +188,17 @@ details.card>summary{cursor:pointer;font-weight:600;font-size:15px}details.card[
   </div>
 </div>
 
+<div id="e-modal" class="modal hide" role="dialog" aria-modal="true">
+  <div class="sheet">
+    <div class="top"><div><h2 style="margin:0">Hizmet ve ücret</h2><div class="mut" id="e-ozet"></div></div><button class="btn ghost sm" id="e-kapat">Kapat</button></div>
+    <label>Hizmetler (birden fazla seçebilirsiniz)</label>
+    <div id="e-chips" class="chips"></div>
+    <label>Ücret (₺)</label>
+    <input id="e-ucret" type="number" inputmode="decimal">
+    <button class="btn red full" id="e-kaydet">Kaydet</button>
+  </div>
+</div>
+
 <div id="login" class="hide">
   <div class="card">
     <h2>Giriş</h2>
@@ -198,7 +222,7 @@ let db;try{db=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 function mig(){const d=dflt();db=db||d;db.musteri=db.musteri||[];db.randevu=db.randevu||[];db.calisan=db.calisan||[];
  db.ayar=Object.assign(d.ayar,db.ayar||{});if(!Array.isArray(db.ayar.calisma)||db.ayar.calisma.length!==7)db.ayar.calisma=d.ayar.calisma}
 mig();
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){alert("Kayıt yapılamadı: tarayıcı depolaması dolu veya kapalı.")}};
+const save=()=>{db._t=Date.now();try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){alert("Kayıt yapılamadı: tarayıcı depolaması dolu veya kapalı.")}gPlan()};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
 const tl=n=>new Intl.NumberFormat("tr-TR").format(n||0)+" ₺";
@@ -210,7 +234,7 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const waNum=p=>{let d=(p||"").replace(/\D/g,"");if(d.startsWith("00"))d=d.slice(2);else if(d.startsWith("0"))d="90"+d.slice(1);else if(d.length===10)d="90"+d;return d};
 const cust=id=>db.musteri.find(m=>m.id===id)||{ad:"?",tel:""};
 const emp=id=>!id||id==="sahip"?"Sahip":(db.calisan.find(c=>c.id===id)||{ad:"Eski çalışan"}).ad;
-let me=null,sel=today(),pend=null;
+let me=null,sel=today(),pend=null;const G={bekle:false,fid:null,tok:null,exp:0,t:null},gId=()=>localStorage.getItem("berber.gcid")||"";
 const owner=()=>me&&me.id==="sahip";
 const fill=(t,a,n)=>t.replace(/{isim}/g,n||cust(a.mid).ad).replace(/{tarih}/g,longDate(a.tarih)).replace(/{saat}/g,a.saat).replace(/{hizmet}/g,a.hizmet).replace(/{ucret}/g,tl(a.ucret)).replace(/{dukkan}/g,db.ayar.ad);
 const waLink=(a,t)=>"https://wa.me/"+waNum(cust(a.mid).tel)+"?text="+encodeURIComponent(t);
@@ -267,6 +291,7 @@ function rowHtml(a){
   </div>
   <div class="acts">
     ${m.tel?`<a class="btn wa sm" href="${waLink(a,fill(db.ayar.bilgi,a))}" target="_blank" rel="noopener">Onay mesajı gönder</a><a class="btn ghost sm" href="tel:${esc(m.tel)}">Ara</a>`:""}
+    <button class="btn ghost sm" onclick="hizmetDuzenle('${a.id}')">Hizmet / ücret</button>
     <button class="btn ghost sm" onclick="slotEkle('${a.tarih}','${a.saat}')">Aynı saate ekle</button>
     ${owner()?`<button class="btn ghost sm" onclick="sil('${a.id}')">Sil</button>`:""}
   </div></div>`;
@@ -394,6 +419,7 @@ function renderCiro(){
 
 /* ayarlar */
 function fillSettings(){
+  $("g-cid").value=gId();gDurum();
   const A=db.ayar;$("s-ad").value=A.ad;$("s-bilgi").value=A.bilgi;$("s-pin").value=A.pin||"";
   $("s-hiz").value=A.hizmet.map(h=>h.ad+"="+h.f).join("\n");
   $("s-cal").innerHTML=GUNLER.map(i=>{const c=A.calisma[i];return `<div class="cal"><label class="chk"><input type="checkbox" id="k-a${i}" ${c.a?"checked":""}> ${GADI[i]}</label><input type="time" step="1800" id="k-b${i}" value="${c.b}"><input type="time" step="1800" id="k-e${i}" value="${c.e}"></div>`}).join("");
@@ -497,6 +523,119 @@ $("yukle").onchange=e=>{
   r.readAsText(f);e.target.value="";
 };
 
+/* hizmet / ücret düzenleme */
+let eid=null,esec=new Set();
+function hizmetDuzenle(id){
+  const a=db.randevu.find(x=>x.id===id);if(!a)return;eid=id;
+  esec=new Set(a.hizmetler||(db.ayar.hizmet.some(h=>h.ad===a.hizmet)?[a.hizmet]:[]));
+  $("e-ozet").textContent=cust(a.mid).ad+" · "+a.saat;$("e-ucret").value=a.ucret;eChips();$("e-modal").classList.remove("hide");
+}
+function eChips(){
+  $("e-chips").innerHTML=db.ayar.hizmet.map((h,i)=>`<button type="button" class="sv ${esec.has(h.ad)?"on":""}" data-i="${i}">${esc(h.ad)} <span class="mut">${tl(h.f)}</span></button>`).join("");
+  $("e-chips").querySelectorAll(".sv").forEach(b=>b.onclick=()=>{
+    const h=db.ayar.hizmet[b.dataset.i];esec.has(h.ad)?esec.delete(h.ad):esec.add(h.ad);
+    $("e-ucret").value=db.ayar.hizmet.filter(x=>esec.has(x.ad)).reduce((t,x)=>t+x.f,0);eChips();
+  });
+}
+const eKapat=()=>$("e-modal").classList.add("hide");
+$("e-kapat").onclick=eKapat;$("e-modal").onclick=e=>{if(e.target.id==="e-modal")eKapat()};
+document.addEventListener("keydown",e=>{if(e.key==="Escape")eKapat()});
+$("e-kaydet").onclick=()=>{
+  const a=db.randevu.find(x=>x.id===eid);if(!a)return;
+  const l=db.ayar.hizmet.filter(x=>esec.has(x.ad)).map(x=>x.ad);
+  if(!l.length){alert("En az bir hizmet seçin.");return}
+  a.hizmetler=l;a.hizmet=l.join(" + ");a.ucret=Number($("e-ucret").value)||0;save();eKapat();render();
+};
+
+/* Google Drive (gizli uygulama klasörü) */
+const hata=e=>String((e&&(e.message||e.type))||e);
+function gDurum(m){
+  const ok=localStorage.getItem("berber.gok")==="1",e=localStorage.getItem("berber.gmail");
+  $("g-durum").textContent=(ok?"Bağlı: "+(e||"Google hesabı"):"Bağlı değil")+(m?" · "+m:"");
+}
+const gSaat=()=>new Date().toLocaleTimeString("tr-TR",{hour:"2-digit",minute:"2-digit"});
+function gLoad(){return new Promise(r=>{if(window.google&&google.accounts)return r();const x=document.createElement("script");x.src="https://accounts.google.com/gsi/client";x.onload=()=>r();x.onerror=()=>r();document.head.appendChild(x)})}
+function gToken(interaktif){
+  if(G.tok&&Date.now()<G.exp-60000)return Promise.resolve(G.tok);
+  return gLoad().then(()=>new Promise((res,rej)=>{
+    if(!(window.google&&google.accounts))return rej("Google yüklenemedi, internet bağlantısını kontrol edin");
+    if(!gId())return rej("Client ID yok");
+    google.accounts.oauth2.initTokenClient({client_id:gId(),scope:"https://www.googleapis.com/auth/drive.appdata openid email",
+      callback:r=>{if(r.error)return rej(r.error);G.tok=r.access_token;G.exp=Date.now()+r.expires_in*1000;res(G.tok)},
+      error_callback:e=>rej(e.type||"giriş penceresi açılamadı")
+    }).requestAccessToken({prompt:interaktif?"select_account":""});
+  }));
+}
+async function gFetch(url,opt){
+  opt=opt||{};const t=await gToken(false);
+  const r=await fetch(url,Object.assign({},opt,{headers:Object.assign({Authorization:"Bearer "+t},opt.headers||{})}));
+  if(r.status===401){G.tok=null;throw "oturum süresi doldu"}
+  if(!r.ok)throw "Drive hatası "+r.status;return r;
+}
+async function gFind(){
+  const r=await gFetch("https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&fields=files(id)&q="+encodeURIComponent("name='berber-defteri.json'"));
+  const j=await r.json();return j.files&&j.files[0]||null;
+}
+async function gPull(){
+  const f=await gFind();if(!f)return null;G.fid=f.id;
+  return (await gFetch("https://www.googleapis.com/drive/v3/files/"+f.id+"?alt=media")).json();
+}
+async function gPush(){
+  try{
+    const f=G.fid?{id:G.fid}:await gFind();
+    if(f){G.fid=f.id;await gFetch("https://www.googleapis.com/upload/drive/v3/files/"+f.id+"?uploadType=media",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify(db)})}
+    else{
+      const b="b"+uid(),body="--"+b+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+JSON.stringify({name:"berber-defteri.json",parents:["appDataFolder"]})+"\r\n--"+b+"\r\nContent-Type: application/json\r\n\r\n"+JSON.stringify(db)+"\r\n--"+b+"--";
+      const r=await gFetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id",{method:"POST",headers:{"Content-Type":"multipart/related; boundary="+b},body});
+      G.fid=(await r.json()).id;
+    }
+    gDurum("Drive'a kaydedildi "+gSaat());
+  }catch(e){if(String(e).includes("404")&&G.fid){G.fid=null;return gPush()}throw e}
+}
+function gHata(e){G.bekle=true;gDurum("Yedek bekliyor ("+hata(e)+"). Ekrana dokununca yenilenir.")}
+function gPlan(){
+  if(localStorage.getItem("berber.gok")!=="1"||!gId())return;
+  clearTimeout(G.t);G.t=setTimeout(()=>gPush().catch(gHata),2500);
+}
+function loadRemote(r){
+  db=r;mig();try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}
+  start();gDurum("Drive'dan yüklendi "+gSaat());
+}
+async function gSenk(){
+  if(localStorage.getItem("berber.gok")!=="1"||!gId())return;
+  gLoad();
+  try{
+    const r=await gPull();
+    if(r&&(r._t||0)>(db._t||0))loadRemote(r);
+    else{await gPush()}
+  }catch(e){gHata(e)}
+}
+document.addEventListener("click",()=>{if(G.bekle){G.bekle=false;gSenk()}},true);
+$("g-baglan").onclick=async()=>{
+  const c=$("g-cid").value.trim();if(!c){alert("Önce Client ID yazın.");return}
+  localStorage.setItem("berber.gcid",c);G.tok=null;
+  try{
+    await gToken(true);
+    const u=await(await gFetch("https://www.googleapis.com/oauth2/v3/userinfo")).json();
+    localStorage.setItem("berber.gmail",u.email||"");localStorage.setItem("berber.gok","1");gDurum();
+    const r=await gPull();
+    if(r){
+      const bos=!db.randevu.length&&!db.musteri.length;
+      if(bos||confirm("Drive'da kayıtlı veri bulundu.\n\nTamam: Drive'daki veriyi bu cihaza yükle (bu cihazdaki veri silinir)\nİptal: Bu cihazdaki veriyi Drive'a yaz")){loadRemote(r);return}
+    }
+    await gPush();
+  }catch(e){gDurum("Bağlanamadı: "+hata(e))}
+};
+$("g-yedek").onclick=()=>gPush().then(()=>{}).catch(e=>gDurum("Hata: "+hata(e)));
+$("g-yukle").onclick=async()=>{
+  try{const r=await gPull();if(!r){alert("Drive'da kayıt bulunamadı.");return}
+    if(confirm("Bu cihazdaki veri Drive'daki ile değiştirilsin mi?"))loadRemote(r)}catch(e){gDurum("Hata: "+hata(e))}
+};
+$("g-kes").onclick=()=>{
+  try{if(G.tok&&window.google)google.accounts.oauth2.revoke(G.tok)}catch(e){}
+  ["berber.gok","berber.gmail"].forEach(k=>localStorage.removeItem(k));G.tok=null;G.fid=null;gDurum("Bağlantı kesildi");
+};
+
 /* giriş */
 const girisGerekli=()=>!!db.ayar.pin||db.calisan.length>0;
 function loginGoster(){
@@ -522,6 +661,7 @@ function init(){
   buildNav();fillServices();fillKisi();fillSettings();showTab("gun");
 }
 start();
+gSenk();
 </script>
 </body>
 </html>
