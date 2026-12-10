@@ -68,6 +68,8 @@ td:last-child,th:last-child{text-align:right}
 .sv{border:1px solid var(--line);background:var(--inp);color:var(--ink);border-radius:8px;padding:8px 10px;font:inherit;font-size:13px;cursor:pointer}
 .sv.on{border-color:var(--red);background:rgba(239,90,85,.16)}
 details.card>summary{cursor:pointer;font-weight:600;font-size:15px}details.card[open]>summary{margin-bottom:8px}
+.uyari{padding:10px 14px;font-size:13px;background:#4a1d1d;color:#ffd9d6;border-bottom:1px solid #7a2e2e}
+.uyari.gb{background:#3a3315;color:#f5e6a8;border-color:#6b5a1d;display:flex;align-items:center;justify-content:space-between;gap:8px}
 .hide{display:none!important}
 </style>
 </head>
@@ -76,6 +78,8 @@ details.card>summary{cursor:pointer;font-weight:600;font-size:15px}details.card[
   <h1 id="baslik"><span id="title">Berber Defteri</span> <span id="duz" style="font-size:14px;color:var(--mut)">✎</span></h1>
   <button class="btn ghost sm hide" id="cikis"></button>
 </header>
+<div id="uyari" class="uyari hide"></div>
+<div id="gbar" class="uyari gb hide"><span>Drive yedeği için Google oturumunun yenilenmesi gerekiyor.</span><button class="btn sm" id="gbar-btn">Yenile</button></div>
 <main>
 
 <section id="p-gun">
@@ -161,6 +165,7 @@ details.card>summary{cursor:pointer;font-weight:600;font-size:15px}details.card[
     <input type="file" id="yukle" accept=".json" class="hide">
   </details>
   <button class="btn red full" id="s-kaydet">Ayarları kaydet</button>
+  <div class="mut" id="s-surum" style="text-align:center;margin-top:10px"></div>
 </section>
 </main>
 
@@ -419,7 +424,7 @@ function renderCiro(){
 
 /* ayarlar */
 function fillSettings(){
-  $("g-cid").value=gId();gDurum();
+  $("g-cid").value=gId();gDurum();surumYaz();
   const A=db.ayar;$("s-ad").value=A.ad;$("s-bilgi").value=A.bilgi;$("s-pin").value=A.pin||"";
   $("s-hiz").value=A.hizmet.map(h=>h.ad+"="+h.f).join("\n");
   $("s-cal").innerHTML=GUNLER.map(i=>{const c=A.calisma[i];return `<div class="cal"><label class="chk"><input type="checkbox" id="k-a${i}" ${c.a?"checked":""}> ${GADI[i]}</label><input type="time" step="1800" id="k-b${i}" value="${c.b}"><input type="time" step="1800" id="k-e${i}" value="${c.e}"></div>`}).join("");
@@ -555,13 +560,17 @@ function gDurum(m){
 }
 const gSaat=()=>new Date().toLocaleTimeString("tr-TR",{hour:"2-digit",minute:"2-digit"});
 function gLoad(){return new Promise(r=>{if(window.google&&google.accounts)return r();const x=document.createElement("script");x.src="https://accounts.google.com/gsi/client";x.onload=()=>r();x.onerror=()=>r();document.head.appendChild(x)})}
+function gGecerli(){
+  if(!G.tok){try{const o=JSON.parse(localStorage.getItem("berber.gtok")||"null");if(o){G.tok=o.t;G.exp=o.e}}catch(e){}}
+  return !!G.tok&&Date.now()<G.exp-60000;
+}
 function gToken(interaktif){
-  if(G.tok&&Date.now()<G.exp-60000)return Promise.resolve(G.tok);
+  if(gGecerli())return Promise.resolve(G.tok);
   return gLoad().then(()=>new Promise((res,rej)=>{
     if(!(window.google&&google.accounts))return rej("Google yüklenemedi, internet bağlantısını kontrol edin");
     if(!gId())return rej("Client ID yok");
     google.accounts.oauth2.initTokenClient({client_id:gId(),scope:"https://www.googleapis.com/auth/drive.appdata openid email",
-      callback:r=>{if(r.error)return rej(r.error);G.tok=r.access_token;G.exp=Date.now()+r.expires_in*1000;res(G.tok)},
+      callback:r=>{if(r.error)return rej(r.error);G.tok=r.access_token;G.exp=Date.now()+r.expires_in*1000;try{localStorage.setItem("berber.gtok",JSON.stringify({t:G.tok,e:G.exp}))}catch(x){}res(G.tok)},
       error_callback:e=>rej(e.type||"giriş penceresi açılamadı")
     }).requestAccessToken({prompt:interaktif?"select_account":""});
   }));
@@ -569,7 +578,7 @@ function gToken(interaktif){
 async function gFetch(url,opt){
   opt=opt||{};const t=await gToken(false);
   const r=await fetch(url,Object.assign({},opt,{headers:Object.assign({Authorization:"Bearer "+t},opt.headers||{})}));
-  if(r.status===401){G.tok=null;throw "oturum süresi doldu"}
+  if(r.status===401){G.tok=null;localStorage.removeItem("berber.gtok");throw "oturum süresi doldu"}
   if(!r.ok)throw "Drive hatası "+r.status;return r;
 }
 async function gFind(){
@@ -589,31 +598,32 @@ async function gPush(){
       const r=await gFetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id",{method:"POST",headers:{"Content-Type":"multipart/related; boundary="+b},body});
       G.fid=(await r.json()).id;
     }
-    gDurum("Drive'a kaydedildi "+gSaat());
+    gDurum("Drive'a kaydedildi "+gSaat());$("gbar").classList.add("hide");
   }catch(e){if(String(e).includes("404")&&G.fid){G.fid=null;return gPush()}throw e}
 }
-function gHata(e){G.bekle=true;gDurum("Yedek bekliyor ("+hata(e)+"). Ekrana dokununca yenilenir.")}
+function gHata(e){G.bekle=true;$("gbar").classList.remove("hide");gDurum("Yedek bekliyor ("+hata(e)+")")}
 function gPlan(){
   if(localStorage.getItem("berber.gok")!=="1"||!gId())return;
-  clearTimeout(G.t);G.t=setTimeout(()=>gPush().catch(gHata),2500);
+  clearTimeout(G.t);G.t=setTimeout(()=>{if(!gGecerli()){gHata("oturum yenilenmeli");return}gPush().catch(gHata)},2500);
 }
 function loadRemote(r){
   db=r;mig();try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}
   start();gDurum("Drive'dan yüklendi "+gSaat());
 }
-async function gSenk(){
+async function gSenk(elle){
   if(localStorage.getItem("berber.gok")!=="1"||!gId())return;
+  if(!elle&&!gGecerli()){gHata("oturum yenilenmeli");return}
   gLoad();
   try{
     const r=await gPull();
-    if(r&&(r._t||0)>(db._t||0))loadRemote(r);
-    else{await gPush()}
+    if(r&&(r._t||0)>(db._t||0))loadRemote(r);else await gPush();
+    $("gbar").classList.add("hide");
   }catch(e){gHata(e)}
 }
-document.addEventListener("click",()=>{if(G.bekle){G.bekle=false;gSenk()}},true);
+$("gbar-btn").onclick=()=>{G.bekle=false;$("gbar").classList.add("hide");gSenk(true)};
 $("g-baglan").onclick=async()=>{
   const c=$("g-cid").value.trim();if(!c){alert("Önce Client ID yazın.");return}
-  localStorage.setItem("berber.gcid",c);G.tok=null;
+  localStorage.setItem("berber.gcid",c);G.tok=null;localStorage.removeItem("berber.gtok");
   try{
     await gToken(true);
     const u=await(await gFetch("https://www.googleapis.com/oauth2/v3/userinfo")).json();
@@ -633,8 +643,24 @@ $("g-yukle").onclick=async()=>{
 };
 $("g-kes").onclick=()=>{
   try{if(G.tok&&window.google)google.accounts.oauth2.revoke(G.tok)}catch(e){}
-  ["berber.gok","berber.gmail"].forEach(k=>localStorage.removeItem(k));G.tok=null;G.fid=null;gDurum("Bağlantı kesildi");
+  ["berber.gok","berber.gmail","berber.gtok"].forEach(k=>localStorage.removeItem(k));G.tok=null;G.fid=null;gDurum("Bağlantı kesildi");
 };
+
+/* kayıt sağlığı */
+const SURUM="4 · 10 Aralık 2026";
+function saglik(){
+  let m="";
+  try{localStorage.setItem("berber.t","1");if(localStorage.getItem("berber.t")!=="1")throw 0;localStorage.removeItem("berber.t")}
+  catch(e){m="Bu tarayıcı verileri kaydetmiyor (gizli sekme olabilir), kayıtlar yenilemede silinir. Normal sekmede Chrome veya Safari ile açın."}
+  if(!m&&/FBAN|FBAV|Instagram|Line\/|; wv\)|GSA\//.test(navigator.userAgent))m="Uygulama içi bir tarayıcıdasınız, kayıtlar kalıcı olmayabilir. Adresi Chrome veya Safari'de açıp ana ekrana ekleyin.";
+  if(m){$("uyari").textContent=m;$("uyari").classList.remove("hide")}
+  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
+}
+async function surumYaz(){
+  let k="bilinmiyor";
+  try{if(navigator.storage&&navigator.storage.persisted)k=(await navigator.storage.persisted())?"evet":"hayır"}catch(e){}
+  $("s-surum").textContent="Sürüm "+SURUM+" · Kalıcı depolama: "+k+" · "+location.host;
+}
 
 /* giriş */
 const girisGerekli=()=>!!db.ayar.pin||db.calisan.length>0;
@@ -660,8 +686,9 @@ function init(){
   sel=today();$("c-ay").value=today().slice(0,7);$("a-tarih").value=today();
   buildNav();fillServices();fillKisi();fillSettings();showTab("gun");
 }
+saglik();
 start();
-gSenk();
+gSenk(false);
 </script>
 </body>
 </html>
