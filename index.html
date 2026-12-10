@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Berber Defteri</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Berber Defteri">
+<meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <style>
@@ -125,6 +130,14 @@ details.card>summary{cursor:pointer;font-weight:600;font-size:15px}details.card[
   <details class="card" open>
     <summary>Dükkan ve mesajlar</summary>
     <label>Dükkan adı</label><input id="s-ad">
+    <label>Uygulama simgesi (ana ekran logosu)</label>
+    <div class="acts" style="align-items:center;margin-top:0">
+      <img id="s-logo" width="52" height="52" alt="" style="border-radius:12px;border:1px solid var(--line)">
+      <button class="btn sm" id="logo-sec">Logo seç</button>
+      <button class="btn ghost sm" id="logo-sil">Varsayılana dön</button>
+    </div>
+    <input type="file" id="logo-in" accept="image/*" class="hide">
+    <div class="mut">Simge, "Ana Ekrana Ekle" yapılırken kullanılır. Değiştirince ana ekrandaki eski kısayolu silip yeniden ekleyin.</div>
     <label>Onay (bilgilendirme) mesajı</label><textarea id="s-bilgi"></textarea>
     <button class="btn ghost sm" id="s-dene" style="margin-top:6px">WhatsApp'a bilgi mesajı gönder (deneme)</button>
     <div class="mut">Kullanılabilir: {isim} {tarih} {saat} {hizmet} {ucret} {dukkan}</div>
@@ -450,7 +463,7 @@ $("s-kaydet").onclick=()=>{
   const hz=$("s-hiz").value.split("\n").map(l=>l.trim()).filter(Boolean).map(l=>{const[i,f]=l.split("=");return{ad:i.trim(),f:Number((f||"0").replace(/\D/g,""))||0}});
   if(hz.length)A.hizmet=hz;
   GUNLER.forEach(i=>{A.calisma[i]={a:$("k-a"+i).checked,b:$("k-b"+i).value||"09:00",e:$("k-e"+i).value||"21:30"}});
-  save();fillServices();$("title").textContent=A.ad;$("cikis").classList.toggle("hide",!girisGerekli());render();alert("Kaydedildi.");
+  save();fillServices();$("title").textContent=A.ad;logoUygula();$("cikis").classList.toggle("hide",!girisGerekli());render();alert("Kaydedildi.");
 };
 $("s-dene").onclick=()=>{
   const t=prompt("Deneme mesajının gideceği WhatsApp numarası (kendi numaranız):",db.ayar.denemeTel||"");
@@ -462,7 +475,7 @@ $("s-dene").onclick=()=>{
 $("baslik").onclick=()=>{
   if(!owner())return;
   const v=prompt("Dükkan adı:",db.ayar.ad);if(v===null)return;
-  db.ayar.ad=v.trim()||"Berber Dükkanı";save();$("title").textContent=db.ayar.ad;$("s-ad").value=db.ayar.ad;
+  db.ayar.ad=v.trim()||"Berber Dükkanı";save();$("title").textContent=db.ayar.ad;$("s-ad").value=db.ayar.ad;logoUygula();
 };
 
 /* CSV (Google Sheets) ve yedek */
@@ -604,7 +617,9 @@ async function gPush(){
 function gHata(e){G.bekle=true;$("gbar").classList.remove("hide");gDurum("Yedek bekliyor ("+hata(e)+")")}
 function gPlan(){
   if(localStorage.getItem("berber.gok")!=="1"||!gId())return;
-  clearTimeout(G.t);G.t=setTimeout(()=>{if(!gGecerli()){gHata("oturum yenilenmeli");return}gPush().catch(gHata)},2500);
+  clearTimeout(G.t);
+  if(!gGecerli()){gSenk(true);return}
+  G.t=setTimeout(()=>gPush().catch(gHata),2500);
 }
 function loadRemote(r){
   db=r;mig();try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}
@@ -613,13 +628,15 @@ function loadRemote(r){
 async function gSenk(elle){
   if(localStorage.getItem("berber.gok")!=="1"||!gId())return;
   if(!elle&&!gGecerli()){gHata("oturum yenilenmeli");return}
+  if(G.yen)return;G.yen=true;
   gLoad();
   try{
     const r=await gPull();
     if(r&&(r._t||0)>(db._t||0))loadRemote(r);else await gPush();
     $("gbar").classList.add("hide");
-  }catch(e){gHata(e)}
+  }catch(e){gHata(e)}finally{G.yen=false}
 }
+document.addEventListener("click",e=>{if(G.bekle&&!G.yen&&!e.target.closest("#gbar")&&!e.target.closest("#g-baglan")){G.bekle=false;gSenk(true)}},true);
 $("gbar-btn").onclick=()=>{G.bekle=false;$("gbar").classList.add("hide");gSenk(true)};
 $("g-baglan").onclick=async()=>{
   const c=$("g-cid").value.trim();if(!c){alert("Önce Client ID yazın.");return}
@@ -647,7 +664,7 @@ $("g-kes").onclick=()=>{
 };
 
 /* kayıt sağlığı */
-const SURUM="4 · 10 Aralık 2026";
+const SURUM="5 · 10 Aralık 2026";
 function saglik(){
   let m="";
   try{localStorage.setItem("berber.t","1");if(localStorage.getItem("berber.t")!=="1")throw 0;localStorage.removeItem("berber.t")}
@@ -661,6 +678,45 @@ async function surumYaz(){
   try{if(navigator.storage&&navigator.storage.persisted)k=(await navigator.storage.persisted())?"evet":"hayır"}catch(e){}
   $("s-surum").textContent="Sürüm "+SURUM+" · Kalıcı depolama: "+k+" · "+location.host;
 }
+
+/* logo ve ana ekran simgesi */
+function ikonVars(){
+  const c=document.createElement("canvas");c.width=c.height=512;const x=c.getContext("2d");
+  x.fillStyle="#0f0f10";x.fillRect(0,0,512,512);
+  x.fillStyle="#ef5a55";x.fillRect(0,0,512,48);x.fillStyle="#7c9cf5";x.fillRect(0,464,512,48);
+  const ad=(db.ayar.ad||"B").trim().split(/\s+/).slice(0,2).map(w=>w[0]).join("").toLocaleUpperCase("tr");
+  x.fillStyle="#f2f2f2";x.font="700 230px system-ui,sans-serif";x.textAlign="center";x.textBaseline="middle";x.fillText(ad,256,262);
+  return c.toDataURL("image/png");
+}
+function ayarLink(rel,href){let l=document.querySelector('link[rel="'+rel+'"]');if(!l){l=document.createElement("link");l.rel=rel;document.head.appendChild(l)}l.href=href}
+function logoUygula(){
+  const ic=db.ayar.logo||ikonVars(),ad=db.ayar.ad||"Berber Defteri";
+  document.title=ad;ayarLink("apple-touch-icon",ic);ayarLink("icon",ic);
+  const mt=document.querySelector('meta[name="apple-mobile-web-app-title"]');if(mt)mt.content=ad;
+  try{
+    const m={name:ad,short_name:ad.slice(0,12),display:"standalone",background_color:"#000000",theme_color:"#000000",start_url:location.href.split("#")[0],icons:[{src:ic,sizes:"512x512",type:ic.slice(5,ic.indexOf(";"))}]};
+    ayarLink("manifest",URL.createObjectURL(new Blob([JSON.stringify(m)],{type:"application/manifest+json"})));
+  }catch(e){}
+  const im=$("s-logo");if(im)im.src=ic;
+}
+$("logo-sec").onclick=()=>$("logo-in").click();
+$("logo-in").onchange=e=>{
+  const f=e.target.files[0];if(!f)return;const r=new FileReader();
+  r.onload=()=>{const im=new Image();
+    im.onload=()=>{
+      const c=document.createElement("canvas");c.width=c.height=512;const x=c.getContext("2d");
+      x.fillStyle="#000";x.fillRect(0,0,512,512);
+      const k=Math.max(512/im.width,512/im.height),w=im.width*k,h=im.height*k;
+      x.drawImage(im,(512-w)/2,(512-h)/2,w,h);
+      db.ayar.logo=c.toDataURL("image/jpeg",.9);save();logoUygula();
+      alert("Logo kaydedildi. Ana ekrandaki eski kısayolu silip yeniden ekleyin.");
+    };
+    im.onerror=()=>alert("Bu görsel açılamadı. JPG veya PNG deneyin.");
+    im.src=r.result;
+  };
+  r.readAsDataURL(f);e.target.value="";
+};
+$("logo-sil").onclick=()=>{delete db.ayar.logo;save();logoUygula()};
 
 /* giriş */
 const girisGerekli=()=>!!db.ayar.pin||db.calisan.length>0;
@@ -681,7 +737,7 @@ function start(){
   me=null;loginGoster();
 }
 function init(){
-  $("title").textContent=db.ayar.ad;$("duz").classList.toggle("hide",!owner());
+  $("title").textContent=db.ayar.ad;logoUygula();$("duz").classList.toggle("hide",!owner());
   $("cikis").classList.toggle("hide",!girisGerekli());$("cikis").textContent="Çıkış · "+me.ad;
   sel=today();$("c-ay").value=today().slice(0,7);$("a-tarih").value=today();
   buildNav();fillServices();fillKisi();fillSettings();showTab("gun");
