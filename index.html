@@ -173,6 +173,9 @@ details.card>summary{cursor:pointer;font-weight:600;font-size:15px}details.card[
       <button class="btn sm" id="x-mo">Müşteriler → CSV</button><button class="btn ghost sm" id="x-mi">Müşteri içe aktar</button>
     </div>
     <input type="file" id="csvIn" accept=".csv,text/csv" class="hide">
+    <label>Müşterileri yapıştırarak aktar</label>
+    <textarea id="x-yap" placeholder="Sheets'te müşteri tablosunu (başlık satırıyla) kopyalayıp buraya yapıştırın"></textarea>
+    <button class="btn sm" id="x-yap-btn" style="margin-top:6px">Yapıştırılanı aktar</button>
     <p class="mut" style="margin-top:14px">Veriler bu cihazın tarayıcısında saklanır. Düzenli yedek alın.</p>
     <div class="acts"><button class="btn sm" id="yedek">Yedeği indir</button><button class="btn ghost sm" id="yukleBtn">Yedeği yükle</button></div>
     <input type="file" id="yukle" accept=".json" class="hide">
@@ -501,7 +504,12 @@ function isoDate(v){v=(v||"").trim();let m;
   if(m=v.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))return m[1]+"-"+m[2].padStart(2,"0")+"-"+m[3].padStart(2,"0");
   if(m=v.match(/^(\d{1,2})[.\/](\d{1,2})[.\/](\d{4})/))return m[3]+"-"+m[2].padStart(2,"0")+"-"+m[1].padStart(2,"0");return""}
 function isoTime(v){const m=(v||"").trim().match(/^(\d{1,2})[:.](\d{2})/);return m?m[1].padStart(2,"0")+":"+m[2]:""}
-function telDuz(v){v=(v||"").trim();const d=v.replace(/\D/g,"");return /^5\d{9}$/.test(d)?"0"+d:v}
+function telDuz(v){
+  v=(v||"").trim();let d=v.replace(/\D/g,"");
+  if(d.startsWith("0090"))d=d.slice(4);else if(d.startsWith("90")&&d.length===12)d=d.slice(2);else if(d.startsWith("0")&&d.length===11)d=d.slice(1);
+  return /^5\d{9}$/.test(d)?"0"+d:v;
+}
+const isim=n=>String(n||"").trim().replace(/\s+/g," ").toLocaleLowerCase("tr").replace(/(^|\s)(\S)/g,(m,x,y)=>x+y.toLocaleUpperCase("tr"));
 function num(v){v=String(v||"").replace(/[^\d,.]/g,"");if(v.includes(","))v=v.replace(/\./g,"").replace(",",".");return Number(v)||0}
 let impTur="";
 function csvIce(tur,text){
@@ -511,13 +519,13 @@ function csvIce(tur,text){
   if(tur==="m"){
     const ia=ix("ad","adsoyad","musteri","isim"),it=ix("telefon","tel"),io=ix("not","notu");
     if(ia<0){alert("'Ad' sütunu bulunamadı.");return}
-    rows.slice(1).forEach(r=>{const ad=(r[ia]||"").trim();if(!ad)return;const tel=telDuz(r[it]),m=bul(ad,tel);
+    rows.slice(1).forEach(r=>{const ad=isim(r[ia]);if(!ad)return;const tel=telDuz(r[it]),m=bul(ad,tel);
       if(!m){db.musteri.push({id:uid(),ad,tel,not:(r[io]||"").trim()});n++}else if(tel&&!m.tel)m.tel=tel});
   }else{
     const it=ix("tarih"),is=ix("saat"),im=ix("musteri","ad","adsoyad","isim"),ip=ix("telefon","tel"),ih=ix("hizmet"),iu=ix("ucret","tutar","fiyat"),id=ix("durum"),ic=ix("calisan");
     if(it<0||is<0||im<0){alert("Tarih, Saat ve Müşteri sütunları gerekli.");return}
     rows.slice(1).forEach(r=>{
-      const d=isoDate(r[it]),s=isoTime(r[is]),ad=(r[im]||"").trim();if(!d||!s||!ad)return;
+      const d=isoDate(r[it]),s=isoTime(r[is]),ad=isim(r[im]);if(!d||!s||!ad)return;
       const tel=telDuz(r[ip]);let m=bul(ad,tel);if(!m){m={id:uid(),ad,tel,not:""};db.musteri.push(m)}
       if(db.randevu.some(x=>x.tarih===d&&x.saat===s&&x.mid===m.id))return;
       const dn=nz(r[id]||""),k=db.calisan.find(c=>ic>=0&&c.ad.toLowerCase()===(r[ic]||"").trim().toLowerCase());
@@ -531,6 +539,7 @@ const DU={tamam:"Geldi",gelmedi:"Gelmedi",iptal:"İptal",bekliyor:"Bekliyor"};
 $("x-ro").onclick=()=>csvOut("randevular-"+today()+".csv",[["Tarih","Saat","Müşteri","Telefon","Hizmet","Ücret","Durum","Çalışan"],...db.randevu.slice().sort((a,b)=>(a.tarih+a.saat).localeCompare(b.tarih+b.saat)).map(a=>[a.tarih,a.saat,cust(a.mid).ad,cust(a.mid).tel,a.hizmet,a.ucret,DU[a.durum]||"Bekliyor",emp(a.cid)])]);
 $("x-mo").onclick=()=>csvOut("musteriler-"+today()+".csv",[["Ad","Telefon","Not"],...db.musteri.map(m=>[m.ad,m.tel,m.not])]);
 $("x-ri").onclick=()=>{impTur="r";$("csvIn").click()};$("x-mi").onclick=()=>{impTur="m";$("csvIn").click()};
+$("x-yap-btn").onclick=()=>{const t=$("x-yap").value;if(!t.trim()){alert("Önce müşteri tablosunu yapıştırın.");return}csvIce("m",t);$("x-yap").value=""};
 $("csvIn").onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>csvIce(impTur,r.result);r.readAsText(f);e.target.value=""};
 $("yedek").onclick=()=>indir("berber-yedek-"+today()+".json",JSON.stringify(db,null,1),"application/json","");
 $("yukleBtn").onclick=()=>$("yukle").click();
@@ -664,7 +673,7 @@ $("g-kes").onclick=()=>{
 };
 
 /* kayıt sağlığı */
-const SURUM="5 · 10 Aralık 2026";
+const SURUM="6 · 10 Aralık 2026";
 function saglik(){
   let m="";
   try{localStorage.setItem("berber.t","1");if(localStorage.getItem("berber.t")!=="1")throw 0;localStorage.removeItem("berber.t")}
